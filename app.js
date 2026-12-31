@@ -118,10 +118,19 @@
     if (!state.baseImage) return;
     const availW = Math.max(1, canvasWrap.clientWidth - 40);
     const availH = Math.max(1, canvasWrap.clientHeight - 40);
+
+    // Скриншоты из буфера приходят в физических пикселях. На экранах с
+    // масштабированием (Windows 125/150/200%) их «нативный» логический размер
+    // = физические пиксели / devicePixelRatio. Показываем картинку в этом
+    // размере, чтобы она совпадала с исходной областью экрана, а не была крупнее.
+    const dpr = window.devicePixelRatio || 1;
+    const nativeW = state.baseWidth / dpr;
+    const nativeH = state.baseHeight / dpr;
+
     // Не увеличиваем сверх нативного размера — иначе скриншот «мылится».
-    const ratio = Math.min(availW / state.baseWidth, availH / state.baseHeight, 1);
-    const w = Math.max(1, Math.round(state.baseWidth * ratio));
-    const h = Math.max(1, Math.round(state.baseHeight * ratio));
+    const ratio = Math.min(availW / nativeW, availH / nativeH, 1);
+    const w = Math.max(1, Math.round(nativeW * ratio));
+    const h = Math.max(1, Math.round(nativeH * ratio));
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
     state.viewScale = w / state.baseWidth;
