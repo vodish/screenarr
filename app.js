@@ -34,7 +34,7 @@
   // Пресеты размера: Size1 — мелкий, Size2 — крупный.
   // Применяются ко ВСЕМ дополнительным объектам.
   const PRESETS = {
-    1: { arrowWidth: 10, arrowHead: 41, rectWidth: 8, fontSize: 38, blur: 16 },
+    1: { arrowWidth: 8, arrowHead: 38, rectWidth: 8, fontSize: 36, blur: 16 },
     2: { arrowWidth: 14, arrowHead: 51, rectWidth: 12, fontSize: 46, blur: 16 },
   };
 
@@ -641,8 +641,19 @@
       if (ev.key === 'Escape') {
         ev.preventDefault();
         endTextEditing(false);
+        return;
       }
-      // Enter вставляет перевод строки; фиксация — по клику вне блока.
+      // Ctrl+Enter (Cmd+Enter) — подтверждаем ввод и сбрасываем инструмент Text.
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+        ev.preventDefault();
+        endTextEditing(true);
+        state.tool = null;
+        state.selectedId = null;
+        updateToolbarUI();
+        updateCursor();
+        render();
+      }
+      // Обычный Enter вставляет перевод строки; фиксация — по клику вне блока.
     });
 
     // Коммитим по blur только после того, как редактор реально получил фокус,
