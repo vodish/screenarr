@@ -233,7 +233,7 @@
   }
 
   function textFont(size) {
-    return '600 ' + size + 'px ' + FONT_FAMILY;
+    return '500 ' + size + 'px ' + FONT_FAMILY;
   }
 
   function measureText(o) {
