@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Screenshot Editor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- ================= Экран-1: загрузка картинки ================= -->
+  <div id="screen-drop" class="screen screen-drop">
+    <div class="drop-hint">
+      <button type="button" class="link-btn" data-action="paste">Paste from Bufer</button>
+      <span class="or">or</span>
+      <span class="link-text">Dran and Drop</span>
+      <span class="or">or</span>
+      <button type="button" class="link-btn" data-action="upload">Upload png, jpg</button>
+    </div>
+    <input type="file" id="file-input" accept="image/png,image/jpeg,image/jpg" hidden>
+  </div>
+
+  <!-- ================= Экран-2: редактор ================= -->
+  <div id="screen-editor" class="screen screen-editor hidden">
+
+    <div class="toolbar" id="toolbar">
+      <button class="collapse-btn" id="collapse-btn" type="button" title="Collapse menu" aria-label="Collapse menu">&#9654;</button>
+
+      <div class="toolbar-items" id="toolbar-items">
+        <!-- Пресеты размера -->
+        <div class="group">
+          <button class="tb-btn size-btn active" type="button" data-size="1">Size1</button>
+          <button class="tb-btn size-btn" type="button" data-size="2">Size2</button>
+        </div>
+
+        <span class="sep"></span>
+
+        <!-- Инструменты -->
+        <div class="group">
+          <button class="tb-btn tool-btn" type="button" data-tool="crop">Crop</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="arrow">Arrow</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="text">Text</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="rect">Rectangle</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="blur">Blur</button>
+        </div>
+
+        <span class="sep"></span>
+
+        <!-- Экспорт -->
+        <div class="group">
+          <button class="tb-btn" type="button" id="copy-btn">Copy</button>
+          <button class="tb-btn" type="button" id="save-btn">Save</button>
+          <button class="tb-btn" type="button" id="reset-btn">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvas-wrap">
+      <canvas id="editor-canvas"></canvas>
+    </div>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
