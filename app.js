@@ -23,7 +23,7 @@
   const collapseBtn = $('#collapse-btn');
 
   /* ---------- Константы ---------- */
-  const FONT_FAMILY = '-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  const FONT_FAMILY = 'Arial, Helvetica, sans-serif';
 
   const COLORS = {
     arrow: '#ff00e5',
@@ -34,8 +34,8 @@
   // Пресеты размера: Size1 — мелкий, Size2 — крупный.
   // Применяются ко ВСЕМ дополнительным объектам.
   const PRESETS = {
-    1: { arrowWidth: 8, arrowHead: 30, rectWidth: 8, fontSize: 36, blur: 16 },
-    2: { arrowWidth: 12, arrowHead: 40, rectWidth: 12, fontSize: 42, blur: 16 },
+    1: { arrowWidth: 10, arrowHead: 41, rectWidth: 8, fontSize: 38, blur: 16 },
+    2: { arrowWidth: 14, arrowHead: 51, rectWidth: 12, fontSize: 46, blur: 16 },
   };
 
   /* ---------- Состояние ---------- */
@@ -99,7 +99,7 @@
     state.baseHeight = img.naturalHeight || img.height;
     state.objects = [];
     state.selectedId = null;
-    state.tool = null;
+    state.tool = 'arrow';   // инструмент по умолчанию
     state.drag = null;
     state.nextId = 1;
 
@@ -720,8 +720,7 @@
       color: COLORS.text
     };
     state.objects.push(o);
-    state.selectedId = o.id;
-    state.tool = null;
+    // Инструмент Text остаётся активным — можно добавить следующий блок.
     updateToolbarUI();
     updateCursor();
     render();
@@ -764,8 +763,7 @@
 
     if (created) {
       state.objects.push(created);
-      state.selectedId = created.id;
-      state.tool = null;
+      // Инструмент остаётся активным — можно рисовать следующий объект.
       updateToolbarUI();
       updateCursor();
       pushHistory();
@@ -793,7 +791,7 @@
       state.baseWidth = w;
       state.baseHeight = h;
       state.selectedId = null;
-      state.tool = null;
+      // Инструмент Crop остаётся активным — можно обрезать ещё раз.
       updateToolbarUI();
       updateCursor();
       fitCanvas();
