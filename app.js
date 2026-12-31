@@ -60,6 +60,8 @@
   let textEditor = null;   // <textarea>
   let textEditId = null;   // id редактируемого объекта
   let textEditOrig = '';   // исходный текст
+  let textSelStart = 0;    // начало выделения в textarea
+  let textSelEnd = 0;      // конец выделения в textarea
 
   const preset = () => PRESETS[state.sizePreset];
   const getObject = (id) => state.objects.find((o) => o.id === id) || null;
@@ -161,13 +163,18 @@
     for (const o of state.objects) if (o.type === 'blur') drawBlur(o);
     for (const o of state.objects) if (o.type === 'rect') drawRect(o);
     for (const o of state.objects) if (o.type === 'arrow') drawArrow(o);
-    for (const o of state.objects) {
-      // Текст, который сейчас редактируется, рисует textarea — на холсте не дублируем.
-      if (o.type === 'text' && o.id !== textEditId) drawText(o);
+
+    // Текст всегда рисует холст (в т.ч. редактируемый). Textarea служит только
+    // для ввода, её текст прозрачный, поэтому ввод/выделение не меняют толщину
+    // и размер глифов — «прыжок» исчезает.
+    if (textEditId !== null) {
+      const editing = getObject(textEditId);
+      if (editing) drawTextSelection(editing, textSelStart, textSelEnd);
     }
+    for (const o of state.objects) if (o.type === 'text') drawText(o);
 
     drawPreview();
-    // Во время редактирования текста рамку рисует сам textarea — холст не дублируем.
+    // Во время редактирования рамку рисует сам textarea (outline) — холст не дублируем.
     if (state.selectedId && state.selectedId !== textEditId) drawSelection();
   }
 
@@ -249,6 +256,40 @@
     ctx.textBaseline = 'top';
     for (let i = 0; i < lines.length; i++) {
       ctx.fillText(lines[i], o.x, o.y + i * lh);
+    }
+    ctx.restore();
+  }
+
+  // Подсветку выделения рисуем сами на холсте, чтобы она не зависела от
+  // системного рендеринга выделения в textarea (иначе глифы «жирнеют»).
+  function drawTextSelection(o, start, end) {
+    if (!o.text || start === end) return;
+    if (start > end) { const t = start; start = end; end = t; }
+    const lines = o.text.split('\n');
+    const lh = o.fontSize * 1.2;
+    ctx.save();
+    ctx.font = textFont(o.fontSize);
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = 'rgba(0, 122, 255, 0.35)';
+    let idx = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const lineStart = idx;
+      const lineEnd = idx + line.length;
+      idx = lineEnd + 1; // +1 — символ перевода строки
+      const y = o.y + i * lh;
+      const from = Math.max(start, lineStart);
+      const to = Math.min(end, lineEnd);
+      if (to > from) {
+        const x1 = o.x + ctx.measureText(line.slice(0, from - lineStart)).width;
+        const x2 = o.x + ctx.measureText(line.slice(0, to - lineStart)).width;
+        ctx.fillRect(x1, y, x2 - x1, lh);
+      }
+      // Выбран перевод строки — показываем небольшой «хвост» в конце строки.
+      if (end > lineEnd && start <= lineEnd) {
+        const x1 = o.x + ctx.measureText(line).width;
+        ctx.fillRect(x1, y, o.fontSize * 0.5, lh);
+      }
     }
     ctx.restore();
   }
@@ -614,27 +655,37 @@
     ta.value = o.text || '';
     ta.spellcheck = false;
     ta.rows = 1;
+    ta.cols = 1;
+    ta.wrap = 'off';
     document.body.appendChild(ta);
     textEditor = ta;
-    // Убираем текст и рамку выделения с холста — их показывает textarea.
+    textSelStart = 0;
+    textSelEnd = 0;
+    // Текст рисует холст; textarea — только ввод (её текст прозрачный).
     render();
 
     positionTextEditor(o);
 
-    // Авто-высота по содержимому
-    const autoGrow = () => {
-      ta.style.height = 'auto';
-      ta.style.height = ta.scrollHeight + 'px';
+    // Синхронизируем диапазон выделения с холстом, чтобы сами рисовали подсветку.
+    const syncSelection = () => {
+      textSelStart = ta.selectionStart || 0;
+      textSelEnd = ta.selectionEnd || 0;
+      render();
     };
 
     ta.addEventListener('input', () => {
       const obj = getObject(textEditId);
       if (!obj) return;
       obj.text = ta.value;
-      autoGrow();
+      textSelStart = ta.selectionStart || 0;
+      textSelEnd = ta.selectionEnd || 0;
       positionTextEditor(obj);
       render();
     });
+
+    ta.addEventListener('select', syncSelection);
+    ta.addEventListener('keyup', syncSelection);
+    ta.addEventListener('mouseup', syncSelection);
 
     ta.addEventListener('keydown', (ev) => {
       ev.stopPropagation();
@@ -667,22 +718,55 @@
     setTimeout(() => {
       if (textEditor !== ta) return;
       ta.focus();
-      ta.select();
-      autoGrow();
+      // Каретку ставим в конец, без авто-выделения: выделение меняет
+      // сглаживание глифов и выглядело как «прыжок» после первого ввода.
+      const len = ta.value.length;
+      ta.setSelectionRange(len, len);
+      textSelStart = len;
+      textSelEnd = len;
+      positionTextEditor(o);
       ta._armed = true;
+      render();
     }, 0);
   }
 
+  // Метрики шрифта холста. Нужны, чтобы CSS-строка textarea легла ровно туда же,
+  // куда текст рисуется на холсте (учитываем полулидинг строки).
+  function fontMetrics(size) {
+    ctx.save();
+    ctx.font = textFont(size);
+    const m = ctx.measureText('Mg');
+    ctx.restore();
+    const ascent = m.fontBoundingBoxAscent;
+    const descent = m.fontBoundingBoxDescent;
+    if (typeof ascent === 'number' && typeof descent === 'number' && ascent + descent > 0) {
+      return { ascent: ascent, descent: descent };
+    }
+    return { ascent: size * 0.905, descent: size * 0.212 }; // метрики Arial
+  }
+
   function positionTextEditor(o) {
-    if (!textEditor) return;
+    if (!textEditor || !o) return;
+    const ta = textEditor;
     const r = canvas.getBoundingClientRect();
     const s = state.viewScale;
-    textEditor.style.left = (r.left + o.x * s) + 'px';
-    textEditor.style.top = (r.top + o.y * s) + 'px';
-    textEditor.style.fontSize = (o.fontSize * s) + 'px';
-    textEditor.style.lineHeight = (o.fontSize * s * 1.2) + 'px';
-    textEditor.style.color = o.color;
-    textEditor.style.minWidth = Math.max(60, measureText(o).width * s + 24) + 'px';
+
+    // Полулидинг: в CSS строка центрируется в line-height, а на холсте текст
+    // прижат к верхней кромке. Компенсируем сдвигом — иначе при фиксации прыжок.
+    const fm = fontMetrics(o.fontSize);
+    const halfLeading = (o.fontSize * 1.2 - (fm.ascent + fm.descent)) / 2;
+
+    ta.style.fontSize = (o.fontSize * s) + 'px';
+    ta.style.lineHeight = (o.fontSize * s * 1.2) + 'px';
+    ta.style.color = 'transparent';
+    ta.style.left = (r.left + o.x * s) + 'px';
+    ta.style.top = (r.top + (o.y - halfLeading) * s) + 'px';
+
+    // Размер по содержимому (перенос строк отключён) — рамка облегает текст.
+    ta.style.width = '1px';
+    ta.style.height = '1px';
+    ta.style.width = Math.max(ta.scrollWidth + 2, 16) + 'px';
+    ta.style.height = ta.scrollHeight + 'px';
   }
 
   function endTextEditing(commit) {
@@ -693,6 +777,8 @@
     textEditor = null;
     textEditId = null;
     textEditOrig = '';
+    textSelStart = 0;
+    textSelEnd = 0;
     ta.remove();
 
     const obj = getObject(id);
