@@ -1028,9 +1028,58 @@
   $('#save-btn').addEventListener('click', savePNG);
   $('#reset-btn').addEventListener('click', resetProject);
 
-  // Тулбар: свернуть/развернуть меню
-  collapseBtn.addEventListener('click', () => {
-    toolbar.classList.toggle('collapsed');
+  // Тулбар: перетаскивание за collapse-btn (клик без смещения — свернуть/развернуть)
+  const DRAG_THRESHOLD = 4; // px — меньше этого считаем кликом
+  let toolbarDrag = null;
+
+  function moveToolbar(left, top) {
+    const r = toolbar.getBoundingClientRect();
+    const maxLeft = Math.max(0, window.innerWidth - r.width);
+    const maxTop = Math.max(0, window.innerHeight - r.height);
+    left = Math.max(0, Math.min(left, maxLeft));
+    top = Math.max(0, Math.min(top, maxTop));
+    toolbar.style.left = left + 'px';
+    toolbar.style.top = top + 'px';
+  }
+
+  collapseBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    const r = toolbar.getBoundingClientRect();
+    toolbarDrag = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startLeft: r.left,
+      startTop: r.top,
+      moved: false
+    };
+    collapseBtn.setPointerCapture(e.pointerId);
+  });
+
+  collapseBtn.addEventListener('pointermove', (e) => {
+    const d = toolbarDrag;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startClientX;
+    const dy = e.clientY - d.startClientY;
+    if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    d.moved = true;
+    moveToolbar(d.startLeft + dx, d.startTop + dy);
+  });
+
+  collapseBtn.addEventListener('pointerup', (e) => {
+    const d = toolbarDrag;
+    if (!d || d.pointerId !== e.pointerId) return;
+    toolbarDrag = null;
+    if (collapseBtn.hasPointerCapture(e.pointerId)) {
+      collapseBtn.releasePointerCapture(e.pointerId);
+    }
+    // Без смещения — обычный клик: свернуть/развернуть меню.
+    if (!d.moved) toolbar.classList.toggle('collapsed');
+  });
+
+  collapseBtn.addEventListener('pointercancel', () => {
+    toolbarDrag = null;
   });
 
   // Холст
